@@ -62,21 +62,39 @@ erDiagram
 - `library` tracks book quantities by branch. `borrow_book` records a reservation and its progression through pickup. `return_book` records the return, and `book_penalty` can record a charge. The reservation service locks the inventory row and updates availability in the same transaction that creates the reservation. [Book reservation service](src/server/src/services/library.services.mjs) · [Librarian service](src/server/src/services/dashboard.librarian.services.mjs)
 - `room_avail` defines a room time slot, and `reserve_room` books that slot for a date. `group_request` tracks join requests and invitations. [Room model](src/server/src/models/room.models.mjs) · [Study group model](src/server/src/models/study-group.models.mjs)
 
-### Create Study Group
+## How key workflows work
 
-When a reader submits `POST /api/study-groups`, the service checks whether the selected slot can host a group and is still available. It creates the room reservation and the group in one PostgreSQL transaction. If group creation fails, the transaction rolls back the reservation. The service tests cover successful creation and rejection of an occupied slot. [Study group service](src/server/src/services/study-group.services.mjs) · [Service tests](src/server/tests/services/createStudyGroup.service.spec.mjs) · [API tests](src/server/tests/integration/createStudyGroup.api.spec.mjs)
+### Create a study group
+
+1. The reader submits a room slot, date, and group details to `POST /api/study-groups`. The route checks the reader's role and validates the input.
+2. The service locks the room slot and checks whether it is already booked on that date. An occupied slot returns HTTP 409. The service writes the reservation and group in one PostgreSQL transaction, so a failure rolls back both writes.
+3. After the transaction commits, the controller emits `study-group:changed` over Socket.IO and returns HTTP 201. The service tests cover success and conflict cases, and the API tests cover the route's responses.
+
+[Study group service](src/server/src/services/study-group.services.mjs) · [Controller](src/server/src/controllers/study-group.controllers.mjs) · [Service tests](src/server/tests/services/createStudyGroup.service.spec.mjs) · [API tests](src/server/tests/integration/createStudyGroup.api.spec.mjs)
+
+### Update borrowing policies
+
+The admin dashboard submits the edited settings and the version it last read. The backend serializes writes and returns HTTP 409 if another update has already changed that version. It writes to a temporary file and replaces the settings file before updating the active configuration. A failed write leaves the previous settings active. This design assumes a single backend process and a writable settings directory.
+
+[Configuration service](src/server/src/services/system-configuration.services.mjs) · [File persistence](src/server/src/models/system-configuration.models.mjs)
 
 ## Local development
 
 Use Node.js 22 with npm and Docker with Compose. Install Python 3 and the [Python dependencies](src/database/Init_data/requirements.txt) for the recommendation ranker and training jobs.
 
-Before starting the services, obtain the project's database initialization files and place them under `src/database/init_db` as specified in [Docker Compose](src/database/docker-compose.yml). The Compose configuration mounts PostgreSQL initialization files and a Memgraph initialization script. These files are outside this repository, so a fresh clone needs them to reproduce the full setup.
+Docker Compose initializes an empty PostgreSQL volume with the [schema](src/database/init_db/postgres/00-schema.sql) and [demo seed](src/database/init_db/postgres/10-seed-demo.sql). The seed provides a fictional catalog, inventory, and room slots. The [Memgraph script](src/database/init_db/memgraph/init_graph.cypherl) adds matching book and branch nodes. The demo starts without accounts, book embeddings, or a trained recommendation model.
 
-| File | Configuration |
-| --- | --- |
-| `src/database/.env` | PostgreSQL and Memgraph settings referenced by Compose. |
-| `src/server/.env` | Database connection, `CLIENT_URL`, JWT secret, Google OAuth, and Brevo settings. Configure Memgraph and Cloudinary for recommendations and media uploads. See [server environment validation](src/server/src/config/env.mjs). |
-| `src/client/.env.local` | Set `NEXT_PUBLIC_API_URL` if the API runs somewhere other than the default `http://localhost:5000`. |
+Copy each example to the destination shown below and update the values for your machine.
+
+| Example | Destination | What to set |
+| --- | --- | --- |
+| [Database](src/database/.env.example) | `src/database/.env` | Use local PostgreSQL and Memgraph credentials. |
+| [API](src/server/.env.example) | `src/server/.env` | Match the database credentials and port. Set a random `JWT_SECRET` of at least 32 characters. |
+| [Web](src/client/.env.example) | `src/client/.env.local` | Set `NEXT_PUBLIC_API_URL` to the API origin. The default local setup uses `http://localhost:5000`. |
+
+The API templates use placeholders for public browsing and text search. Configure Google OAuth to sign in with Google, Brevo to use email verification and password reset, and Cloudinary to enable media uploads. Use [the hosted demo](https://ame-thyst-library-brown.vercel.app/library) to explore the public catalog without local setup.
+
+PostgreSQL runs the initialization scripts only on an empty data volume. Use a fresh local volume to try the demo seed if you already have a database for this project.
 
 From the repository root, run each block in a separate terminal after the required files are in place.
 
@@ -85,6 +103,7 @@ From the repository root, run each block in a separate terminal after the requir
 ```sh
 cd src/database
 docker compose up -d
+docker compose exec db pg_isready -h 127.0.0.1
 ```
 
 **API**
@@ -103,7 +122,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000/library`. The API listens on port `5000` by default and exposes `/health`.
+Open `http://localhost:3000/library`. The API listens on port `5000` by default. Visit `http://localhost:5000/health` to check that the API responds, then open the catalog to check that the frontend can load books.
 
 ## Backend tests
 
@@ -119,7 +138,7 @@ The suite uses mocks for persistence and external services, so you can run it be
 
 ## Design references
 
-The first three links are PA4 submission snapshots. The PA4 container and deployment diagrams describe Gmail SMTP. The current API sends transactional email through Brevo. [Mailer implementation](src/server/src/utils/mailer.mjs)
+The links below are PA4 submission snapshots. The architecture diagrams from that submission describe Gmail SMTP. The current API sends transactional email through Brevo. [Mailer implementation](src/server/src/utils/mailer.mjs)
 
 - [PA4 system context](docs/analysis-and-design/SystemContextDiagram.md)
 - [PA4 C4 container and component diagrams](docs/analysis-and-design/ContainerComponentDiagram.md)

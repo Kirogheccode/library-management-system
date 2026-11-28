@@ -1,5 +1,7 @@
 # Use-Case Specification
 
+> PA4 submission snapshot (2026). See [the current architecture](../../ARCHITECTURE.md) for implementation and setup details.
+
     Project: Modern Library Management System
     Course: CS300 – CSC13002 – Introduction to Software Engineering
     Group ID: 03

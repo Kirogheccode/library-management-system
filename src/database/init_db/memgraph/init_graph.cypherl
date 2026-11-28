@@ -1,0 +1,5 @@
+CREATE INDEX ON :Book(id);
+CREATE INDEX ON :User(id);
+CREATE INDEX ON :Branch(id);
+UNWIND range(1, 16) AS number MERGE (:Book {id: 'demo-book-' + toString(number)});
+UNWIND [1, 2] AS branchId MERGE (:Branch {id: branchId});

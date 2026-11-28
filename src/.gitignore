@@ -88,7 +88,12 @@ yarn-error.log*
 # For database folder
 # ==========================
 
-/database/init_db
+/database/init_db/**
+!/database/init_db/postgres/
+!/database/init_db/memgraph/
+!/database/init_db/postgres/00-schema.sql
+!/database/init_db/postgres/10-seed-demo.sql
+!/database/init_db/memgraph/init_graph.cypherl
 /database/.env
 /database/tmp_csv
 /database/*.sql
@@ -99,3 +104,8 @@ __pycache__/
 .venv/
 venv/
 lightgbm_ranker.txt
+
+# Templates contain local placeholders.
+!/client/.env.example
+!/server/.env.example
+!/database/.env.example

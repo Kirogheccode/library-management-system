@@ -13,10 +13,11 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
     ports:
-      - "${DB_PORT}:5432"
+      - "127.0.0.1:${DB_PORT}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./init_db/postgres:/docker-entrypoint-initdb.d
+      - ./init_db/postgres/00-schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ./init_db/postgres/10-seed-demo.sql:/docker-entrypoint-initdb.d/10-seed-demo.sql:ro
       
 
   # ============================================================================
@@ -33,7 +34,7 @@ services:
       MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD}
     volumes:
       - memgraph_data:/var/lib/memgraph
-      - ./init_db/memgraph/init_graph.cypherl:/etc/memgraph/init_graph.cypherl
+      - ./init_db/memgraph/init_graph.cypherl:/etc/memgraph/init_graph.cypherl:ro
     command: ["--init-data-file=/etc/memgraph/init_graph.cypherl"]
   # ============================================================================
   # VISUAL LAB 
